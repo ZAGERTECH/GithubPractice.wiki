@@ -43,25 +43,46 @@
 
 ## 4. 看板状态与自动化流转 (Workflows)
 
-我们通过 GitHub Projects 看板追踪进度。为了减少手动操作，团队引入了自动化流转机制。
+我们通过 GitHub Projects 看板追踪进度。结合敏捷 Scrum 实践，我们定义了以下状态节点，并允许在任何未完成阶段将需求“拒绝（Rejected）”。
 
 ### 4.1 状态定义
 
-| 看板状态 (Status) | 定义与说明 | 触发与流转方式 |
-| :--- | :--- | :--- |
-| **📝 BackLog (待办)** | 刚录入系统，尚未经过评审和排期的需求。 | 新建 Issue 自动进入此列。 |
-| **🎯 Ready for Dev (就绪)** | 需求已明确，AC (验收标准) 已定，随时可开发。 | 团队评审排期后 **手动移入**。 |
-| **🏃 In Progress (开发中)** | 开发者已认领并开始写代码。 | 开发者建分支并开始编码 **手动移入**。 |
-| **🔎 In Review/QA (验证)** | 代码已提交，正在等待 Code Review 或测试。 | **创建 PR 并关联 Issue 时，自动移入。** |
-| **✅ Done (已完成)** | 代码已合并入主分支，功能具备上线条件。 | **PR 被 Merge 时，Issue 自动关闭并移入。** |
+| 看板状态 (Status) | 角色归属 | 定义与说明 | 流转方式 |
+| :--- | :--- | :--- | :--- |
+| **⚪ BackLog** | 所有人 | 新创建的 Issue 默认停留地。代表初步的想法或故障上报。 | 新建 Issue 自动进入。 |
+| **🔵 Waiting for PO Approval** | 产品经理 (PO) | 等待 PO 进行业务价值评估、优先级排序或排期审批。 | 手动移入 / 也可以是开发完成后等待 PO 验收 (UAT)。 |
+| **🎯 Ready For Sprint** | 研发团队 | PO 审批通过，需求明确，分配给研发 (SWD) 准备在当前或下个迭代开干。 | PO 审批后手动移入。 |
+| **🏃 In Progress** | 开发者 | 开发者正在积极写代码、处理该任务。 | 开发者认领后手动移入。 |
+| **✅ Done** | 所有人 | 任务已彻底完成、合并代码并达到上线标准。 | **PR 被 Merge 时，Issue 自动关闭并移入。** |
+| **❌ Rejected** | PO / Tech Lead | 随时触发。需求不合理、重复提单、或因不可抗力被砍掉。 | 随时手动移入，并 Close 掉 Issue。 |
 
 ### 4.2 状态流转路线图 (State Machine)
 
+*(注：`Rejected` 为全局终止状态，在进入 `Done` 之前的任何环节，若发现需求不合理或计划变更，均可直接流转至 `Rejected` 并关闭议题。)*
+
 ```mermaid
 stateDiagram-v2
+    %% 定义样式
+    classDef terminal fill:#f9f9f9,stroke:#333,stroke-width:2px;
+    classDef reject fill:#ffe6e6,stroke:#ff0000,stroke-width:2px;
+    classDef done fill:#e6ffe6,stroke:#008000,stroke-width:2px;
+
     [*] --> BackLog : 新建 Issue
-    BackLog --> Ready_for_Dev : 团队评审排期 (手动)
-    Ready_for_Dev --> In_Progress : 认领并建分支 (手动)
-    In_Progress --> In_Review_QA : 提 PR 并带关键字关联 (🌟自动触发)
-    In_Review_QA --> Done : Code Review 通过并合并 PR (🌟自动触发)
+
+    BackLog --> Waiting_for_PO_Approval : 提交评估
+    Waiting_for_PO_Approval --> Ready_For_Sprint : PO 审批通过/排期
+    Ready_For_Sprint --> In_Progress : 研发接单开干
+    
+    In_Progress --> Done : PR 合并/代码交付 (🌟自动)
+    
+    %% 随时可以被 Reject 的路径
+    BackLog --> Rejected : 需求不合理
+    Waiting_for_PO_Approval --> Rejected : PO 驳回
+    Ready_For_Sprint --> Rejected : 计划变更被砍
+    In_Progress --> Rejected : 技术阻碍/终止开发
+
     Done --> [*]
+    Rejected --> [*]
+
+    class Done done
+    class Rejected reject
